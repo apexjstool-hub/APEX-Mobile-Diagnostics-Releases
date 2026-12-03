@@ -1,0 +1,50 @@
+name: Publish verified Windows artifact
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Verified version
+        required: true
+        default: '0.2.0'
+        type: string
+      sha256:
+        description: SHA-256 from the successful source workflow artifact
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency: apex-mobile-diagnostics-publication
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify and publish
+        env:
+          BUNDLE_URL: ${{ secrets.APEX_VERIFIED_ARTIFACT_URL }}
+          VERSION: ${{ inputs.version }}
+          DIGEST: ${{ inputs.sha256 }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$BUNDLE_URL" == https://sdmntpr*.oaiusercontent.com/files/* ]]
+          curl --silent --fail --proto '=https' --max-time 180 "$BUNDLE_URL" -o verified.zip
+          printf '%s  verified.zip\n' "$DIGEST" | sha256sum --check
+          exe="APEX-Mobile-Diagnostics-Studio-Setup-$VERSION.exe"
+          diff <(unzip -Z1 verified.zip | sort) <(printf '%s\n' "$exe" "$exe.blockmap" latest.yml | sort)
+          unzip -q verified.zip
+          grep -Fx "version: $VERSION" latest.yml
+          echo "Verified all three release assets for $VERSION"
+          tag="v$VERSION"
+          if gh release view "$tag" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
+            echo "Release $tag already exists"
+            exit 1
+          fi
+          gh release create "$tag" "$exe" "$exe.blockmap" latest.yml --repo "$RELEASE_REPO" --draft \
+            --title "APEX Mobile Diagnostics Studio $VERSION — Foundation & Device Engine" \
+            --notes "Windows x64 installer. Includes live Android ADB detection, Apple USB connection support, single-device and multi-device views, and the Software Update Centre. Android SDK Platform-Tools and Apple USB utilities are configured separately in Settings."
+          gh release edit "$tag" --repo "$RELEASE_REPO" --draft=false --latest
