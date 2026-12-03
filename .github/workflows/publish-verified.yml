@@ -5,7 +5,7 @@ on:
       version:
         description: Verified version
         required: true
-        default: '0.2.0'
+        default: '0.3.0'
         type: string
       sha256:
         description: SHA-256 from the successful source workflow artifact
@@ -45,6 +45,6 @@ jobs:
             exit 1
           fi
           gh release create "$tag" "$exe" "$exe.blockmap" latest.yml --repo "$RELEASE_REPO" --draft \
-            --title "APEX Mobile Diagnostics Studio $VERSION — Foundation & Device Engine" \
-            --notes "Windows x64 installer. Includes live Android ADB detection, Apple USB connection support, single-device and multi-device views, and the Software Update Centre. Android SDK Platform-Tools and Apple USB utilities are configured separately in Settings."
+            --title "APEX Mobile Diagnostics Studio $VERSION — Android Hardware Diagnostics Engine" \
+            --notes "Windows x64 installer with bundled ADB and the signed Kotlin Android diagnostic companion. Includes live hardware results, templates, engineer notes, local session history and before/after retest comparisons. The Android emulator and Windows installer checks passed. Physical phone validation is reported separately."
           gh release edit "$tag" --repo "$RELEASE_REPO" --draft=false --latest
